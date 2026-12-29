@@ -236,6 +236,7 @@ class Sonde:
     def _dongle(self, command, enough, go, take):
         """Gives take() the samples, as many bytes as enough (None: without end), while go(). True if it got them all."""
         a, q, said = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **machine.quiet()), queue.Queue(200), collections.deque(maxlen=10)
+        tied = machine.together(a)                           # noqa: F841; it must not keep the dongle if this program is stopped
         over = threading.Event()
 
         def read():
