@@ -3,7 +3,7 @@
 The band is looked at in three parts, most often when they go up, see pause(): sonde/sonde_rx.c says where a signal is, dft_detect of radiosonde_auto_rx whether it is a balloon and of which maker. A balloon is then received until it is
 gone: sonde_rx -> fsk_demod -> the decoder of its maker (third_party/radiosonde, GPL v3), which gives a line of JSON for each frame whose check sum is right. Several take turns; their decoders stay, as an RS41 tells its
 calibration in 51 parts, a second each, and there is no temperature without it.
-In the data folder: sonde.json, "on" and the balloons; the folder sonde, a file a flight, a line each STEP seconds: [time, lat, lon, m, m/s up, m/s along, degrees C, % humidity]. tools/sondehub.py sends them on, if the user wants it.
+In the data folder: sonde.json, "on" and the balloons; the folder sonde, a file a flight, a line each STEP seconds: [time, lat, lon, m, m/s up, m/s along, degrees C, % humidity].
 Standard library only."""
 import collections, json, math, os, queue, re, subprocess, threading, time
 import machine
@@ -14,6 +14,7 @@ TURN, STEP, GONE, NEVER, SILENT = 40, 10, 240, 90, 12                   # s; GON
 PARTS, WIDE, LOOK = (401100000, 403100000, 405000000), 2400000, 6       # Hz, samples/s, s
 LOW, HIGH, BESIDE = 400050000, 406000000, 50000                         # BESIDE: the dongle's own direct current stays away from the balloon
 NOW, FLIGHT, MOST = 60, 43200, 500                                      # s until it is no longer "now"; a number heard later than that flies again; balloons in the list
+BY = 5                                                                  # kHz
 FSK = "--cs16 -s".split()
 # type: samples/s of the dongle, 1/n of them for the decoder, baud, options of fsk_demod, the decoder. Rates and options as radiosonde_auto_rx has them.
 TYPES = {"RS41": (240000, 5, 4800, "-b -5000 -u 5000 --mask 5000 --nsym=300 -p 5", "rs41 --ptu2 --json --softin -i"),
@@ -126,7 +127,8 @@ class Sonde:
         self.on, self.list, self.chains = True, {}, []
         self.error = self.fault = self.doing = self.heard = None         # heard: [time, [[Hz, dB, type or None]]] of the last look
         self.after = self.next = self.saved = 0
-        self.odd, self.report = collections.Counter(), None                # report(frame, kHz): sondehub.Hub.add
+        self.odd = collections.Counter()
+        self.first = []                                 # kHz: a balloon there does not take turns with others while it is heard
         try:
             with open(self.path, encoding="utf-8") as f:
                 d = json.load(f)
@@ -188,9 +190,6 @@ class Sonde:
                     self.fault = None
                 except OSError as e:
                     self.fault = "The flight is not being stored: %s" % e
-            sure = v["count"] > 1
-        if self.report and sure:
-            self.report(d, khz)
         return True
 
     def told(self, chain, x):
@@ -217,7 +216,7 @@ class Sonde:
                 if not self.chains:
                     break
                 turn = (turn + 1) % len(self.chains)
-                c = self.chains[turn]
+                c = next((c for c in self.chains if any(abs(c.hz / 1000 - k) < BY for k in self.first) and c.frames and c.quiet < 60), self.chains[turn])
                 self.follow(c, samples, lambda: self.on and free() and self.clock.time() < self.next)
                 if c.quiet > (GONE if c.frames else NEVER) or not c.alive():
                     self.chains.remove(c)

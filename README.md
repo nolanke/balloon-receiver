@@ -1,8 +1,8 @@
 # Weather balloon receiver
 
-Finds weather balloons (radiosondes) on 400 to 406 MHz with an RTL-SDR dongle, follows them, and stores each flight: position, height, speed, temperature and humidity. If you want, it sends them to [SondeHub](https://sondehub.org).
+Finds weather balloons (radiosondes) on 400 to 406 MHz with an RTL-SDR dongle, follows them, and stores each flight: position, height, speed, temperature and humidity.
 
-The decoders are those of [radiosonde_auto_rx](https://github.com/projecthorus/radiosonde_auto_rx), unchanged. The search, the tuning, the storage and the upload are written anew.
+The decoders are those of [radiosonde_auto_rx](https://github.com/projecthorus/radiosonde_auto_rx), unchanged. The search, the tuning and the storage are written anew.
 
 ```
 2026-01-01 12:00:10  Vaisala RS41 T1234567  403.000 MHz  54.0000 -5.0000  9150 m  +5.0 m/s  72 km/h  -40.0 °C  12 %  172 km away
@@ -14,7 +14,7 @@ The decoders are those of [radiosonde_auto_rx](https://github.com/projecthorus/r
 
 - Real balloons received so far: **Vaisala RS41** only.
 - Graw DFM, Meteomodem M10 and M20, Lockheed Martin LMS6, InterMet iMet-4 and iMet-54, Meteo-Radiy MRZ, Meisei and Weathex WxR-301D are built in, with the settings of radiosonde_auto_rx, but have not been tried on a real signal.
-- **SondeHub has not approved this program yet**, and refuses what it sends. See below.
+- It does not send to SondeHub. See below.
 - Used on Windows. It is written for Linux too, but has not been run there yet.
 
 If you want something that is proven, use radiosonde_auto_rx.
@@ -42,15 +42,7 @@ The folder `data` holds `sonde.json`, the list of balloons, and `sonde`, a file 
 
 ## SondeHub
 
-Off unless you turn it on, with a file `data/sondehub.json`:
-
-```json
-{"on": true, "call": "N0CALL", "antenna": "Vertical", "lat": 53.0, "lon": -7.0, "alt": 100, "map": false, "email": ""}
-```
-
-It sends your callsign, the text about your antenna and what the balloon said. Your position is sent only with `"map": true`. SondeHub publishes all of this. The email address is only for SondeHub's own people, and goes out only with the map.
-
-SondeHub takes data only from programs that it [has checked](https://github.com/projecthorus/sondehub-infra/wiki/Sonde-Telemetry-Validation). When it refuses, the program sends nothing more for a day, and writes what it would have sent to `data/sonde/sondehub-DAY.jsonl`. It names itself `C6472-2m-monitor`, after the receiver that it comes from.
+This program sends nothing to [SondeHub](https://sondehub.org), or anywhere else. SondeHub takes data only from programs that it [has checked](https://github.com/projecthorus/sondehub-infra/wiki/Sonde-Telemetry-Validation), and this one has not been put forward. To share what you receive, use [radiosonde_auto_rx](https://github.com/projecthorus/radiosonde_auto_rx), from which the decoders here come.
 
 ## How it works
 
@@ -58,7 +50,6 @@ SondeHub takes data only from programs that it [has checked](https://github.com/
 |---|---|
 | `balloons.py` | the program: the dongle, and what you see |
 | `tools/sonde.py` | looks at the band, follows the balloons, drops frames that cannot be true, stores the flights |
-| `tools/sondehub.py` | the upload |
 | `sonde/sonde_rx.c` | finds signals; brings one to the middle, at a lower sample rate |
 | `third_party/radiosonde` | which balloon it is, demodulator, decoders |
 
@@ -68,10 +59,9 @@ SondeHub takes data only from programs that it [has checked](https://github.com/
 
 ```
 python3 tests/sonde_test.py
-python3 tests/sondehub_test.py
 ```
 
-They use a made-up balloon and a made-up server. No dongle is opened and nothing is sent.
+It uses a made-up balloon. No dongle is opened.
 
 ## Licence
 

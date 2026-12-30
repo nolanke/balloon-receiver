@@ -2,7 +2,7 @@
 import array, json, math, os, random, struct, subprocess, sys, tempfile, threading, time, types
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tools")]
-import balloons, sonde, sondehub                                  # noqa: E402
+import balloons, sonde                                            # noqa: E402
 
 MASK = bytes.fromhex("96833e51b14908983205590ef944c6262160c2ea795d6da15469470cdce85cf1"
                      "f776827f0799a22c937c3063f5102e61d0bcb4b606aaf423786e3baebf7b4cc1")                    # as in rs41mod.c
@@ -149,10 +149,9 @@ def main():
             except RuntimeError:
                 return True
         check("the dongle by its number, never a guess", balloons.index("00000001", listing) == 0 and balloons.index("77777777", listing) == 1 and balloons.index(None, listing[:47]) == 0 and no(None, listing) and no("5", listing) and no(None, ""))
-        s, hub, stop, said = sonde.Sonde(d, [53.0, -7.0]), sondehub.Hub(d), threading.Event(), []
-        s.report = hub.add
+        s, stop, said = sonde.Sonde(d, [53.0, -7.0]), threading.Event(), []
         t = threading.Thread(target=balloons.receive, args=(s, source, stop))
-        u = threading.Thread(target=balloons.follow, args=(s, hub, stop, said.append, 1))
+        u = threading.Thread(target=balloons.follow, args=(s, stop, said.append, 1))
         u.start()
         t.start()
         until = time.monotonic() + 45

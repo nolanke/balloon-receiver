@@ -1,7 +1,7 @@
 """Receives weather balloons (radiosondes) on 400 to 406 MHz with an RTL-SDR dongle. See README.md. Standard library only."""
 import argparse, glob, os, re, shutil, subprocess, sys, threading, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools"))
-import machine, sonde, sondehub                         # noqa: E402
+import machine, sonde                                   # noqa: E402
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -54,15 +54,14 @@ def receive(s, samples, stop):
     s.end()
 
 
-def follow(s, hub, stop, say, each=10):
+def follow(s, stop, say, each=10):
     """Tells what is new, a line for each balloon every so many seconds, until stop is set."""
     told, before = {}, {}
     while not stop.wait(0.5):
-        x, h = s.shown(), hub.shown()
-        for what, now in (("", x["error"]), ("SondeHub: ", h["error"])):
-            if now and now != before.get(what):
-                say(what + now)
-            before[what] = now
+        x = s.shown()
+        if x["error"] and x["error"] != before.get("error"):
+            say(x["error"])
+        before["error"] = x["error"]
         looked = x["looked"], x["following"]
         if x["looked"] and looked[0] != before.get("looked"):
             say("%s  looked at the band: %s" % (x["looked"], "%d received" % looked[1] if looked[1] else "no balloon"))
@@ -93,17 +92,13 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     os.makedirs(o.data, exist_ok=True)
-    s, hub, stop = sonde.Sonde(o.data, o.here), sondehub.Hub(o.data), threading.Event()
-    if os.path.exists(hub.path) and hub.conf == sondehub.FRESH:
-        sys.exit("sondehub.json is not right: see README.md.")
-    s.report = hub.add
+    s, stop = sonde.Sonde(o.data, o.here), threading.Event()
     say = lambda x: print(x, flush=True)                # noqa: E731
-    say("Upload to SondeHub: %s. Ctrl+C ends." % ("on, as " + hub.conf["call"] if hub.conf["on"] else "off"))
-    threading.Thread(target=hub.run, daemon=True).start()
+    say("Ctrl+C ends.")
     t = threading.Thread(target=receive, args=(s, dongle(o.serial, o.gain), stop), daemon=True)
     t.start()
     try:
-        follow(s, hub, stop, say)
+        follow(s, stop, say)
     except KeyboardInterrupt:
         pass
     stop.set()
